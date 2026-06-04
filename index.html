@@ -1,0 +1,261 @@
+<meta name='viewport' content='width=device-width, initial-scale=1'/><!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>متجر في ميكس</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #1a1a2e;
+            color: #ffffff;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            position: relative;
+        }
+
+        h1 {
+            color: #e94560;
+            margin-top: 20px;
+            font-size: 32px;
+        }
+
+        /* زر الزائد (+) العائم على الجنب */
+        .add-btn {
+            position: fixed;
+            bottom: 30px;
+            left: 30px; /* على الجنب */
+            background-color: #e94560;
+            color: white;
+            border: none;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            font-size: 35px;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.4);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: transform 0.2s, background-color 0.2s;
+            z-index: 10;
+        }
+        .add-btn:hover {
+            background-color: #ff6b81;
+            transform: scale(1.1);
+        }
+
+        /* حاوية عرض البرامج المضافة */
+        .apps-container {
+            width: 100%;
+            max-width: 600px;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+            gap: 20px;
+            margin-top: 30px;
+        }
+
+        /* شكل خانة البرنامج المضاف */
+        .app-item {
+            background-color: #16213e;
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+            border: 1px solid #0f3460;
+            word-wrap: break-word;
+        }
+        .app-icon {
+            font-size: 40px;
+            color: #e94560;
+            margin-bottom: 10px;
+        }
+        .app-name {
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        /* النافذة المنبثقة (Modal) الخاصة بكلمة السر والرفع */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+        .modal-content {
+            background-color: #16213e;
+            padding: 30px;
+            border-radius: 15px;
+            width: 350px;
+            text-align: center;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            position: relative;
+        }
+        .close-modal {
+            position: absolute;
+            top: 10px; right: 15px;
+            font-size: 24px;
+            cursor: pointer;
+            color: #a3b1c6;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+            text-align: right;
+        }
+        input[type="password"], input[type="file"] {
+            width: 100%;
+            padding: 12px;
+            border-radius: 8px;
+            border: 1px solid #0f3460;
+            background-color: #1a1a2e;
+            color: #fff;
+            box-sizing: border-box;
+        }
+        button {
+            width: 100%;
+            padding: 12px;
+            background-color: #e94560;
+            border: none;
+            border-radius: 8px;
+            color: white;
+            font-size: 16px;
+            cursor: pointer;
+        }
+        button:hover { background-color: #ff6b81; }
+
+        .hidden-section { display: none; }
+        .error-message { color: #ff4757; font-size: 14px; margin-top: 10px; display: none; }
+        .empty-txt { color: #a3b1c6; margin-top: 50px; font-size: 18px; }
+    </style>
+</head>
+<body>
+
+    <h1>متجر في ميكس</h1>
+
+    <p id="empty-message" class="empty-txt">لا توجد تطبيقات مضافة حالياً. اضغط على (+) لإضافة تطبيق.</p>
+
+    <div class="apps-container" id="apps-grid"></div>
+
+    <button class="add-btn" onclick="openAddModal()">+</button>
+
+    <div class="modal-overlay" id="modal-container">
+        <div class="modal-content">
+            <span class="close-modal" onclick="closeAddModal()">&times;</span>
+            
+            <div id="password-stage">
+                <h3>قسم الإدارة والتعديل</h3>
+                <div class="form-group">
+                    <input type="password" id="password-input" placeholder="أدخل كلمة السر لإضافة تطبيق">
+                </div>
+                <button onclick="verifyPassword()">تأكيد كلمة السر</button>
+                <p id="error-txt" class="error-message">كلمة السر غير صحيحة!</p>
+            </div>
+
+            <div id="upload-stage" class="hidden-section">
+                <h3>إضافة تطبيق جديد</h3>
+                <div class="form-group">
+                    <input type="file" id="apk-file" accept=".apk">
+                </div>
+                <button onclick="saveNewApp()">حفظ وإضافة للمتجر</button>
+            </div>
+        </div>
+    </div>
+
+<script>
+    const correctPassword = "PPP44";
+    let myApps = [];
+
+    // عند فتح الصفحة، نقوم بتحميل التطبيقات المحفوظة سابقاً تلقائياً
+    window.onload = function() {
+        if(localStorage.getItem('vMixApps')) {
+            myApps = JSON.parse(localStorage.getItem('vMixApps'));
+            renderApps();
+        }
+    }
+
+    // فتح نافذة الإضافة عند الضغط على (+)
+    function openAddModal() {
+        document.getElementById('modal-container').style.display = 'flex';
+        // إعادة تعيين الحقول
+        document.getElementById('password-stage').style.display = 'block';
+        document.getElementById('upload-stage').style.display = 'none';
+        document.getElementById('password-input').value = '';
+        document.getElementById('error-txt').style.display = 'none';
+    }
+
+    // إغلاق النافذة
+    function closeAddModal() {
+        document.getElementById('modal-container').style.display = 'none';
+    }
+
+    // التحقق من كلمة السر (PPP44)
+    function verifyPassword() {
+        const userInput = document.getElementById('password-input').value;
+        const errorTxt = document.getElementById('error-txt');
+        
+        if (userInput === correctPassword) {
+            errorTxt.style.display = 'none';
+            document.getElementById('password-stage').style.display = 'none';
+            document.getElementById('upload-stage').style.display = 'block'; // فتح خانة الرفع
+        } else {
+            errorTxt.style.display = 'block';
+        }
+    }
+
+    // حفظ التطبيق الجديد في الذاكرة لتثبيته في الواجهة الأولى
+    function saveNewApp() {
+        const fileInput = document.getElementById('apk-file');
+        if (fileInput.files.length === 0) {
+            alert('الرجاء اختيار ملف APK أولاً!');
+            return;
+        }
+
+        const fileName = fileInput.files[0].name;
+        
+        // إضافة اسم البرنامج للمصفوفة
+        myApps.push(fileName);
+        
+        // حفظ التغييرات في ذاكرة المتصفح الدائمة LocalStorage لكي لا تضيع عند الخروج والدخول
+        localStorage.setItem('vMixApps', JSON.stringify(myApps));
+        
+        // تحديث الواجهة الأولى وإغلاق النافذة
+        renderApps();
+        closeAddModal();
+        alert('تم إضافة التطبيق بنجاح للواجهة الرئيسية!');
+    }
+
+    // عرض البرامج المضافة داخل الخانات في الواجهة الأولى
+    function renderApps() {
+        const grid = document.getElementById('apps-grid');
+        const emptyMsg = document.getElementById('empty-message');
+        
+        grid.innerHTML = ''; // تنظيف الواجهة
+
+        if (myApps.length === 0) {
+            emptyMsg.style.display = 'block';
+        } else {
+            emptyMsg.style.display = 'none';
+            
+            myApps.forEach(app => {
+                const appBlock = document.createElement('div');
+                appBlock.className = 'app-item';
+                appBlock.innerHTML = `
+                    <div class="app-icon">🤖</div>
+                    <div class="app-name">${app}</div>
+                `;
+                grid.appendChild(appBlock);
+            });
+        }
+    }
+</script>
+
+</body>
+</html>
